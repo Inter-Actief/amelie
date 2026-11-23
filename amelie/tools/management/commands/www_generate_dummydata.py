@@ -72,17 +72,17 @@ def get_placeholder_image(width, height, fg_color=get_color('black'), bg_color=g
 
     result_img = Image.new(mode, size, bg_color)
 
-    text_size = font.getsize(text)
     text_img = Image.new("RGBA", size, bg_color)
 
     # position for the text:
-    left = size[0] / 2 - text_size[0] / 2
-    top = size[1] / 2 - text_size[1] / 2
+    left = size[0] / 2
+    top = size[1] / 2
 
     drawing = ImageDraw.Draw(text_img)
     drawing.text((left, top),
                  text,
                  font=font,
+                 anchor="mm",
                  fill=fg_color)
 
     txt_img = ImageOps.fit(text_img, size, method=Image.BICUBIC, centering=(0.5, 0.5))
@@ -322,8 +322,7 @@ class Command(DevelopmentOnlyCommand):
                        member=student,
                        year=current_association_year(),
                        ended=None)
-            for m in ms:
-                m.create_contribution_transaction()
+            ms.create_contribution_transaction()
             s = baker.make('members.Student', person=student)
             baker.make('members.StudyPeriod', student=s, begin=gen_date_before_today)
         # 10 Persons with expired memberships (old members) and Students and StudyPeriods
@@ -334,8 +333,7 @@ class Command(DevelopmentOnlyCommand):
                        member=student,
                        year=current_association_year()-1,
                        ended=None)
-            for m in ms:
-                m.create_contribution_transaction()
+            ms.create_contribution_transaction()
             s = baker.make('members.Student', person=student)
             baker.make('members.StudyPeriod', student=s, begin=gen_date_before_today)
         # 20 Persons with Memberships and Employees
@@ -346,8 +344,7 @@ class Command(DevelopmentOnlyCommand):
                        member=employee,
                        year=current_association_year(),
                        ended=None)
-            for m in ms:
-                m.create_contribution_transaction()
+            ms.create_contribution_transaction()
             baker.make('members.Employee', person=employee, end=None)
         # 50 Payments (half of students and half of employees)
         self.stdout.write("- 50 payments for half of the students and half of the employees...")
