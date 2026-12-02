@@ -1,14 +1,16 @@
 import datetime
-from datetime import timezone as tz
 
+from django.db import transaction
+from django.conf import settings
 from django.db.models import Sum, Q
 from django.template.defaultfilters import date as _date
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
-from amelie.members.models import Person, Membership, PaymentType, Payment
+from amelie.members.models import Person, Membership
 from amelie.personal_tab.models import Transaction, DebtCollectionInstruction, DebtCollectionBatch, \
-    DebtCollectionTransaction, ContributionTransaction, ReversalTransaction, Reversal, Amendment
+    DebtCollectionTransaction, ContributionTransaction, ReversalTransaction, Reversal, Amendment, BadBIC, \
+    PaymentMethod, ManualPaymentSettlement
 from amelie.tools.encodings import normalize_to_ascii
 
 
@@ -25,8 +27,6 @@ def authorization_contribution(person):
 
     :type person: Person
     """
-    # 2   Contribution
-    # 4   Contribution (old version)
     authorizations = person.authorization_set.filter(is_signed=True, end_date__isnull=True,
                                                      authorization_type__contribution=True).order_by('authorization_type__id')
     return authorizations[0] if authorizations else None
@@ -48,10 +48,6 @@ def authorization_cookie_corner(person):
 
     :type person: Person
     """
-    # 1   Consumptions, activities and other
-    # 4   Consumptions and activities
-    # 5   Consumptions
-
     authorizations = person.authorization_set.filter(
                         is_signed=True, end_date__isnull=True, authorization_type__consumptions=True
                      ).order_by('authorization_type__id')
@@ -68,25 +64,23 @@ def authorization_cookie_corner(person):
     return authorization
 
 
-def generate_contribution_instructions(year):
+def generate_contribution_instructions(years):
     """
     Generate DebtCollectionInstruction objects to collect the contribution of a given association year.
 
     The DebtCollectionInstruction objects that are returned are not saved yet.
     """
-    memberships = Membership.objects.filter(Q(ended__gt=datetime.date.today()) | Q(ended__isnull=True),
-                                            payment__isnull=True, type__price__gt=0, year=year)
-
     result = {
         'ongoing_frst': [],
         'frst': [],
         'rcur': []
     }
 
-    for m in memberships:
-        person = m.member
-        price = m.type.price
-        sumf = ("%.2f" % price).replace('.', ',')
+    unpaid_membership_transactions = ContributionTransaction.objects.filter(
+        settlement=None, membership__type__price__gt=0, membership__year__in=years
+    )
+    for umt in unpaid_membership_transactions:
+        person = umt.membership.member
 
         authorization = authorization_contribution(person)
 
@@ -97,23 +91,24 @@ def generate_contribution_instructions(year):
         name = person.incomplete_name()
 
         with translation.override(person.preferred_language):
-            description = _('Contribution Inter-Actief {membership_type} {name} Questions? call 053-489 3756')\
-                .format(membership_type=m.type.name, name=name)
+            description = _('Contribution Inter-Actief {membership_year} {membership_type} {name} Questions? Email treasurer@inter-actief.net')\
+                .format(membership_year="{}-{}".format(umt.membership.year, umt.membership.year + 1), membership_type=umt.membership.type.name, name=name)
             description = normalize_to_ascii(description)
 
         instruction = None
 
         sequence_type = authorization.next_sequence_type()
         if sequence_type:
-            instruction = DebtCollectionInstruction(amount=price, authorization=authorization, description=description,
-                                                    amendment=authorization.next_amendment())
+            instruction = DebtCollectionInstruction(
+                amount=umt.price, authorization=authorization, description=description,
+                amendment=authorization.next_amendment()
+            )
 
         row = {
             'person': person,
             'authorization': authorization,
-            'membership': m,
-            'sum': price,
-            'sumf': sumf,
+            'transaction': umt,
+            'sum': umt.price,
             'instruction': instruction
         }
 
@@ -131,7 +126,7 @@ def filter_contribution_instructions(rows, post):
     res = []
 
     for row in rows:
-        if 'contribution_%i' % row['membership'].id in post:
+        if 'contribution_%i' % row['transaction'].membership.id in post:
             res.append(row)
 
     return res
@@ -147,18 +142,14 @@ def save_contribution_instructions(rows, batch):
     debt_collection_datetime = timezone.make_aware(datetime.datetime.combine(execution_date, datetime.time(0, 0)),
                                                    timezone.get_default_timezone())
     # Annual authorization
-    payment_method = PaymentType.objects.get(id=4)
-
     for row in rows:
-        person = row['person']
-        price = row['sum']
-        membership = row['membership']
-        instruction = row['instruction']
+        person: Person = row['person']
+        contribution_transaction: ContributionTransaction = row['transaction']
+        instruction: DebtCollectionInstruction = row['instruction']
 
         with translation.override(person.preferred_language):
-            dct_description = _('Direct withdrawal of contribution {date}').format(date=_date(execution_date, "j F Y"))
-            ct_description = _('Contribution {membership_type} ({begin_year}/{end_year})').format(
-                membership_type=membership.type.name, begin_year=membership.year, end_year=(membership.year + 1)
+            dct_description = _('Direct withdrawal of contribution {date}').format(
+                date=_date(execution_date, "j F Y")
             )
 
         instruction.batch = batch
@@ -167,25 +158,21 @@ def save_contribution_instructions(rows, batch):
         instruction.end_to_end_id = instruction.debt_collection_reference()
         instruction.save()
 
-        ct = ContributionTransaction(date=debt_collection_datetime, price=price, person=person,
-                                     description=ct_description, membership=membership, debt_collection=instruction)
-        ct.save()
+        # Set the contribution transaction settlement, so it is considered paid.
+        contribution_transaction.settlement = instruction
+        contribution_transaction.save()
 
-        dct = DebtCollectionTransaction(date=debt_collection_datetime, price=-price, person=person,
-                                        description=dct_description, debt_collection=instruction)
+        dct = DebtCollectionTransaction(
+            date=debt_collection_datetime, price=-instruction.amount, person=person,
+            description=dct_description, settlement=instruction
+        )
         dct.save()
-
-        payment = Payment(date=execution_date, payment_type=payment_method, amount=price, membership=membership)
-        payment.save()
 
 
 def generate_cookie_corner_instructions(end_date):
-    all_transactions = Transaction.objects.filter(debt_collection=None)
-
-    # Date the SEPA debt collection went into effect: 2013-10-31 00:00 CET
-    begin_date = datetime.datetime(2013, 10, 30, 23, 00, 00, tzinfo=tz.utc)
-
-    all_transactions = all_transactions.filter(date__gte=begin_date, date__lt=end_date)
+    all_transactions = Transaction.objects.filter(settlement=None, date__lt=end_date)
+    # Explicitly exclude any ContributionTransactions, those are handled by `generate_contribution_instructions`.
+    all_transactions = all_transactions.exclude(contributiontransaction__isnull=False)
 
     # Order only by person, so distinct works as intended. See Django manual.
     people = all_transactions.filter(person__isnull=False).order_by('person').distinct().values('person')
@@ -205,7 +192,7 @@ def generate_cookie_corner_instructions(end_date):
         person = Person.objects.get(id=p['person'])
         transactions = all_transactions.filter(person=person)
         price = transactions.aggregate(Sum('price'))['price__sum']
-        sumf = ("%.2f" % price).replace('.', ',')
+        above_maximum = False
 
         if price == 0:
             continue
@@ -220,7 +207,7 @@ def generate_cookie_corner_instructions(end_date):
             name = person.incomplete_name()
 
             with translation.override(person.preferred_language):
-                description = _('Personal tab Inter-Actief till {date} {name} Questions? call 053-489 3756').format(
+                description = _('Personal tab Inter-Actief till {date} {name} Questions? Email treasurer@inter-actief.net').format(
                     date=_date(end_date_timezone_amsterdam, "j F Y H:i"), name=name
                 )
                 description = normalize_to_ascii(description)
@@ -230,13 +217,16 @@ def generate_cookie_corner_instructions(end_date):
                                                         description=description,
                                                         amendment=authorization.next_amendment())
 
+            if price > settings.MAXIMUM_DIRECT_DEBIT_AMOUNT:
+                above_maximum = True
+
         row = {
             'person': person,
             'authorization': authorization,
             'sum': price,
-            'sumf': sumf,
             'instruction': instruction,
-            'transactions': transactions
+            'transactions': transactions,
+            'above_maximum': above_maximum,
         }
 
         if price < 0:
@@ -294,11 +284,11 @@ def save_cookie_corner_instructions(rows, batch):
         instruction.save()
 
         for transaction in transactions:
-            transaction.debt_collection = instruction
+            transaction.settlement = instruction
             transaction.save()
 
         dct = DebtCollectionTransaction(date=debt_collection_datetime, price=-price, person=person,
-                                        description=description, debt_collection=instruction)
+                                        description=description, settlement=instruction)
         dct.save()
 
 
@@ -319,19 +309,121 @@ def process_reversal(reversal, actor):
                              person=person, description=description, added_by=actor)
     rt.save()
 
-    for ct in ContributionTransaction.objects.filter(debt_collection=instruction):
-        # Only reverse real transactions, do not reverse other reversals.
-        if ct.price > 0:
-            Payment.objects.filter(membership__contributiontransaction=ct).delete()
+    # Filter for real (positive) ContributionTransactions to avoid reversing other reversals.
+    for ct in ContributionTransaction.objects.filter(settlement=instruction, price__gt=0):
+        with translation.override(ct.person.preferred_language):
+            description = _('Reversal contribution {membership_type} ({start_year}/{end_year})').format(
+                membership_type=ct.membership.type.name, start_year=ct.membership.year,
+                end_year=ct.membership.year + 1
+            )
 
-            with translation.override(ct.person.preferred_language):
-                description = _('Reversal contribution {membership_type} ({start_year}/{end_year})').format(
-                    membership_type=ct.membership.type.name, start_year=ct.membership.year,
-                    end_year=ct.membership.year + 1
-                )
-            cct = ContributionTransaction(date=reversal_datetime, price=-ct.price, person=ct.person,
+        # TODO: This next bit is a bit convoluted, but it is the quickest way to get it working nicely.
+        #       Maybe another refactor step is necessary to get rid of all of these extra ContributionTransactions.
+        #       albertskja - 2026-07-22
+
+        # Create a ContributionTransaction to reverse the original transaction which was marked paid in the debt collection instruction
+        neg_cct = ContributionTransaction(date=reversal_datetime, price=-ct.price, person=ct.person,
                                           description=description, membership=ct.membership)
-            cct.save()
+        neg_cct.save()
+        # And create another ContributionTransaction to mark that the contribution still needs to be paid.
+        pos_cct = ContributionTransaction(date=reversal_datetime, price=ct.price, person=ct.person,
+                                          description=ct.description, membership=ct.membership)
+        pos_cct.save()
+
+        # Create a settlement to cancel out the ReversalTransaction against the negative ContributionTransaction.
+        payment_method = PaymentMethod.objects.get(pk=settings.INTERNAL_SETTLEMENT_PAYMENT_METHOD_ID)
+        # Translate the description to the user's preferred language
+        with translation.override(ct.person.preferred_language):
+            settlement_description = _(
+                "Internal settlement for reversed contribution {membership_type} ({start_year}/{end_year})").format(
+                membership_type=ct.membership.type.name, start_year=ct.membership.year,
+                end_year=ct.membership.year + 1
+            )
+            ManualPaymentSettlement.create_for_transactions(
+                transactions=[rt, neg_cct],
+                payment_method=payment_method,
+                person=ct.person,
+                settlement_description=settlement_description,
+                payment_description=settlement_description,
+                created_by=actor,
+            )
+
+    # If the reversal reason is DNOR, the BIC of the authorization must be added to the Bad BIC list
+    if reversal.reason == Reversal.ReversalReasons.DNOR:
+        bad_bic = BadBIC.objects.filter(bic=instruction.authorization.bic).first()
+        if bad_bic:
+            bad_bic.update_reversals()
+        else:
+            BadBIC.objects.create(
+                bic=instruction.authorization.bic, first_reversal=reversal, last_reversal=reversal
+            )
+
+
+def edit_reversal(reversal, actor):
+    """
+    :type reversal: Reversal
+    :type actor: Person
+    """
+    timezone_amsterdam = timezone.get_default_timezone()
+    reversal_datetime = datetime.datetime.combine(reversal.date, datetime.time(0, 0)).replace(tzinfo=timezone_amsterdam)
+
+    rt = ReversalTransaction.objects.get(reversal=reversal)
+    rt.date = reversal_datetime
+    rt.added_by = actor
+    rt.save()
+
+    # Update any BadBic objects with this BIC or this reversal as their first/last reversal
+    bad_bics = list(BadBIC.objects.filter(Q(bic=reversal.instruction.authorization.bic) | Q(first_reversal=reversal) | Q(last_reversal=reversal)))
+    for bad_bic in bad_bics:
+        bad_bic.update_reversals()
+
+
+@transaction.atomic
+def delete_reversal(reversal):
+    """
+    :type reversal: Reversal
+    """
+    rt = ReversalTransaction.objects.get(reversal=reversal)
+
+    # TODO: This next bit is a bit convoluted, but we need to clean up what we did in `process_reversal`.
+    #       Maybe another refactor step is necessary to get rid of all of this hassle with ContributionTransactions.
+    #       albertskja - 2026-07-22
+
+    # If the reversaltransaction was settled with a ManualPaymentSettlement, and the only other transaction in
+    # that settlement was a negative contributiontransaction for the same membership, on the same date,
+    # delete the settlement so the transactions can be deleted as well.
+    reversal_ct = ContributionTransaction.objects.filter(settlement=reversal.instruction, price__gt=0).first()
+    if reversal_ct is not None and rt.settlement is not None and hasattr(rt.settlement, 'manualpaymentsettlement'):
+        mps: ManualPaymentSettlement = rt.settlement.manualpaymentsettlement
+        if mps.transactions.count() == 2 and mps.transactions.filter(price=-rt.price, date=rt.date, person=reversal_ct.person, contributiontransaction__membership=reversal_ct.membership).exists():
+            # First, unlink transactions in the settlement from the settlement to avoid triggering PROTECT on delete
+            for t in mps.transactions.all():
+                t.settlement = None
+                t.save()
+            mps.delete()
+
+    # If there were any (positive) contribution transactions in the original instruction, we need to delete the
+    # contribution transactions that were created to reverse that payment and re-incur it. We assume that
+    # multiple reversals have not been made for the same membership on the same date.
+    for ct in ContributionTransaction.objects.filter(settlement=reversal.instruction, price__gt=0):
+        # Delete the reversal ContributionTransactions that were created when the reversal was processed.
+        ContributionTransaction.objects.filter(
+            Q(price=-ct.price) | Q(price=ct.price),
+            date=rt.date,
+            person=ct.person, membership=ct.membership,
+        ).delete()
+
+    # Then, delete the ReversalTransaction that re-incurred the costs of the original direct debit to the personal tab.
+    rt.delete()
+
+    # If the reversal reason was DNOR, the BadBIC with this BIC should be re-checked if it exists
+    if reversal.reason == Reversal.ReversalReasons.DNOR:
+        bad_bic = BadBIC.objects.filter(bic=reversal.instruction.authorization.bic).first()
+        if bad_bic:
+            bad_bic.update_reversals()
+
+    # Finally, delete the entire Reversal.
+    reversal.delete()
 
 
 def process_amendment(authorization, date, iban, bic, reason):
@@ -349,3 +441,41 @@ def process_amendment(authorization, date, iban, bic, reason):
     authorization.save()
 
     return amendment
+
+
+def edit_amendment(amendment, date, iban, bic, reason):
+    """
+    Edit an unsent amendment to an authorization.
+
+    Make sure you call this method only from within a database transaction!
+    Make sure you call this method only for amendments that have not yet been sent to the bank!
+    """
+    other_bank = bic != amendment.authorization.bic
+    amendment.date = date
+    amendment.other_bank = other_bank
+    amendment.reason = reason
+    amendment.save()
+
+    amendment.authorization.iban = iban
+    amendment.authorization.bic = bic
+    amendment.authorization.save()
+
+    return amendment
+
+
+def delete_amendment(amendment):
+    """
+    Delete an unsent amendment to an authorization.
+
+    Make sure you call this method only from within a database transaction!
+
+    Make sure you call this method only for amendments that have not yet been sent to the bank!
+    """
+
+    amendment.authorization.iban = amendment.previous_iban
+    amendment.authorization.bic = amendment.previous_bic
+    amendment.authorization.save()
+
+    amendment.delete()
+
+    return
