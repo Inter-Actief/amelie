@@ -9,6 +9,14 @@
 
 {% block content %}
     <div class="col-md-4 col-xs-12">
+        {% if top100 == "activities" %}
+        <div class = "top 100 Banner">
+            <a href="https://top100.ia.utwente.nl/?utm_medium=activities&utm_source=ia-website"
+               style="display: block; margin-top: 10px;">
+                <img class="top100-CTA" src="{{STATIC_URL}}img/layout/top_100_CTA_wide.png" alt="Top 100 Call To Action Banner" style="max-width: min(100%, 400px); max-height: 80px; width: auto; height: auto;">
+            </a>
+        </div>
+        {% endif %}
         {# Activity things #}
         <div class="current activity-list">
             <h2><a href="{% url 'activities:activities' %}">{% trans 'Upcoming activities' %}</a></h2>

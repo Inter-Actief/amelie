@@ -551,8 +551,9 @@ TREASURER_EMAIL = env("TREASURER_EMAIL", default=TREASURER_EMAIL)
 # Current theme for the website. Options: [None, "christmas", "valentine"]
 WEBSITE_THEME_OVERRIDE = env("AMELIE_THEME_OVERRIDE", default=None)
 
-# Set the Top 100 banner in the header and footer of the website
-WEBSITE_TOP_100_CTA = env.bool("AMELIE_TOP_100_CTA", default=False)
+# Set the Top 100 banner in the header, footer or above the activities
+# Options are "header", "footer" or "activities" (or None)
+WEBSITE_TOP_100_CTA = env("AMELIE_TOP_100_CTA", default=None)
 
 # Block themes from showing on the infodesk and couch (outside) Raspberry pis, since they will lag too much
 BLOCKED_THEME_IP_RANGES = ['130.89.190.121', '130.89.190.122']

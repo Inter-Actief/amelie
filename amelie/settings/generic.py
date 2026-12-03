@@ -1006,7 +1006,8 @@ PEERTUBE_BASE_URL = "https://video.ia.utwente.nl"  # No trailing slash!
 WEBSITE_THEME_OVERRIDE = None
 
 # Enable the banner of the top 100 in the header and footer of the website
-WEBSITE_TOP_100_CTA = False
+# Default: None (will use the normal theme). Options: ["header", "footer", "activities"]
+WEBSITE_TOP_100_CTA = None
 
 # Blocked IP addresses for showing themes (Raspberry pis don't like our themes very much)
 BLOCKED_THEME_IP_RANGES = ['130.89.190.121', '130.89.190.122']
