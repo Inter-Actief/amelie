@@ -1004,9 +1004,9 @@ PEERTUBE_BASE_URL = "https://video.ia.utwente.nl"  # No trailing slash!
 # Default: None (will use the normal theme). Options: ["christmas", "valentine"]
 WEBSITE_THEME_OVERRIDE = None
 
-# Enable the banner of the cta banner under the activities.
-WEBSITE_CTA_ACTIVITIES_URL = "https://top100.ia.utwente.nl/"
-WEBSITE_CTA_ACTIVITIES_IMG = "https://beta.ia.utwente.nl:24634/site_media/uploads/files/2026/12/07/2018-top_100_CTA_wide.jpg"
+# Enable the banner of the Call-To-Action banner under the activities.
+WEBSITE_CTA_ACTIVITIES_URL = None
+WEBSITE_CTA_ACTIVITIES_IMG = None
 
 # Blocked IP addresses for showing themes (Raspberry pis don't like our themes very much)
 BLOCKED_THEME_IP_RANGES = ['130.89.190.121', '130.89.190.122']
