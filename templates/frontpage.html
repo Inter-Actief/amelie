@@ -9,6 +9,19 @@
 
 {% block content %}
     <div class="col-md-4 col-xs-12">
+
+        {% if cta_activities_img %}
+            <div class="current" style="display: flex; justify-content: center; border: 1px solid #ddd;">
+               {% if cta_activities_url %}
+                   <a href="{{ cta_activities_url }}" target="_blank" rel="noopener noreferrer">
+                        <img src="{{cta_activities_img}}" alt="Call to Action Banner">
+                   </a>
+               {% else %}
+                    <img src="{{cta_activities_img}}" alt="Call to Action Banner">
+               {% endif %}
+            </div>
+        {% endif %}
+
         {# Activity things #}
         <div class="current activity-list">
             <h2><a href="{% url 'activities:activities' %}">{% trans 'Upcoming activities' %}</a></h2>

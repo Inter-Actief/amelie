@@ -294,7 +294,6 @@ def frontpage(request):
     else:
         education_news = news.none()
     news = news[:3]
-
     context = {
         'current_activities': current_activities,
         'upcoming_activities': upcoming_activities,
@@ -302,6 +301,8 @@ def frontpage(request):
         'featured_video': featured_video,
         'streaming_base_url': settings.STREAMING_BASE_URL,
         'peertube_base_url': settings.PEERTUBE_BASE_URL,
+        'cta_activities_img': settings.WEBSITE_CTA_ACTIVITIES_IMG,
+        'cta_activities_url': settings.WEBSITE_CTA_ACTIVITIES_URL,
         'news': news,
         'education_news': education_news,
     }

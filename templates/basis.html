@@ -161,16 +161,9 @@
                             {% endif %}
                         </a>
                     </div>
-					
+
 					{% banners 3 %}
 
-                    {% if top100 %}
-                    <div id="top100" class="max-col-xs-12 max-col-sm-6 max-col-md-3 max-col-lg-2">
-                        <a href="https://top100.ia.utwente.nl/?utm_medium=header&utm_source=ia-website">
-                            <img src="{% cached_static 'img/layout/top_100_CTA.png' %}" data-fallback="{% cached_static 'img/layout/top_100_CTA.png' %}" alt="IA Top 100 CTA"/>
-                        </a>
-                    </div>
-                    {% endif %}
 				</div>
 				<div class="col-xs-12" id="nav-root">
                     <a class="pull-right" href="#"><img class="toggle-menu" src="{% cached_static 'img/layout/hamburger.png' %}" alt="menu" /></a>
@@ -355,12 +348,6 @@
                 <a href="{% url 'about:page' 7 'contact' %}">{% trans 'Contact' %}</a> |
                 <a href="https://www.github.com/Inter-Actief/amelie/issues">{% trans 'Report a problem' %}</a> |
                 <a href="{% url 'about:page' 33 'coordinated-vulnerability-disclosure-policy' %}">{% trans 'CVD Policy' %}</a>
-                {% if top100 %}
-                    |
-                        <a href="https://top100.ia.utwente.nl/?utm_medium=footer&utm_source=ia-website">
-                            <img src="{% cached_static 'img/layout/top_100_CTA_wide.png' %}" data-fallback="{% cached_static 'img/layout/top_100_CTA_wide.png' %}" alt="IA Top 100 CTA" style="max-width: min(100%, 400px); max-height: 80px; width: auto; height: auto;"/>
-                        </a>
-                {% endif %}
                 <div id="sponsor">
                     <span>Sponsored by: </span>
                     <img src="{% cached_static 'img/byte_logo.png' %}" alt="Sponsored by Byte" />
