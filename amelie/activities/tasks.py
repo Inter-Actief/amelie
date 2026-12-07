@@ -36,40 +36,39 @@ def save_photos(folder, photos, activity, photographer, public, sendEmail):
              }
     """
     logger.info(f"Starting tasks to save {len(photos)} photos for activity {activity.id}")
-    # If sendEmail is True, send an email to the members that attended this event
-    if(sendEmail):
-        # Send email to members that attended the event
-        pass # TODO: Implement email sending logic here
-        send_photo_info_mail(activity_id=activity.id, photographer_id=photographer.id)
 
 
     # Build a Celery workflow that will save all the photos
     num_photos = len(photos)
-    group(
+    photo_jobs = group(
         save_single_photo.s(
             folder=folder, photo=photo, activity=activity, photographer=photographer,
             public=public, progress=(i+1), total=num_photos
         ) for i, photo in enumerate(photos)
-    ).delay()  # And execute the workflow (the last `.delay()`)
+    )
+    if sendEmail and num_photos:
+        chord(photo_jobs, send_photo_info_mail.s(activity_id=activity.id, photographer_id=photographer.id)).delay()
+    else:
+        photo_jobs.delay()
     logger.info(f'{num_photos} processing tasks scheduled and started.')
+
     return {'scheduled_tasks': num_photos}
 
 
 @shared_task(name="default.send_photo_info_mail")
-def send_photo_info_mail(activity_id: int, photographer_id: int):
+def send_photo_info_mail(results, activity_id: int, photographer_id: int):
     """
     Send an email to the members that attended the event, informing them that photos have been added to the activity.
 
-    
-
+    :param results: The results of all save_single_photo jobs in this upload.
     :param activity_id: The ID of the activity to which the photos have been added.
     :param photographer_id: The ID of the photographer who added the photos.
 
-    :return: Dictionary with the number of tasks scheduled:
-             {
-               'scheduled_tasks': The number of save tasks scheduled.
-             }
     """
+    if not any(result['success'] for result in results):
+        logger.info("Skipping photo notification for activity %s: no photos were saved.", activity_id)
+        return
+
     photographer = Photographer.objects.get(id=photographer_id)
     activity = Activity.objects.get(id=activity_id)
     logger.info(f"Sending an email that photos have been added to members that attended activity {activity_id}")
@@ -77,10 +76,13 @@ def send_photo_info_mail(activity_id: int, photographer_id: int):
 
     # Get the email adresses of the members that attended the event
     activity_participants = activity.participants.all()
+    photo_ids = [result.get('attachment_id') for result in results if result['success']]
+    preview_photo = activity.photos.filter(pk__in=photo_ids, public=True, mimetype__startswith='image/').first()
 
     context = {
         'activity': activity,
         'photographer': photographer,
+        'preview_photo': preview_photo,
         'plain_subject': f"Photos added to activity {activity.activity_label.name_en}"
     }
 
@@ -137,6 +139,7 @@ def save_single_photo(folder, photo, activity, photographer, public, progress=No
         logger.info(f"[{progress}/{total}] Photo {photo} saved successfully.")
     return {
         'photo': photo,
+        'attachment_id': attachment.pk if success else None,
         'progress': progress,
         'total_tasks': total,
         'success': success,
