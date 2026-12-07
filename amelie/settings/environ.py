@@ -551,8 +551,7 @@ TREASURER_EMAIL = env("TREASURER_EMAIL", default=TREASURER_EMAIL)
 # Current theme for the website. Options: [None, "christmas", "valentine"]
 WEBSITE_THEME_OVERRIDE = env("AMELIE_THEME_OVERRIDE", default=None)
 
-# Set the Top 100 banner in the header, footer or above the activities
-# Options are "header", "footer" or "activities" (or None)
+# Enable the banner of the Call-To-Action banner under the activities.
 WEBSITE_CTA_ACTIVITIES_URL = env("AMELIE_CTA_ACTIVITIES_URL", default=None)
 WEBSITE_CTA_ACTIVITIES_IMG = env("AMELIE_CTA_ACTIVITIES_IMG", default=None)
 
