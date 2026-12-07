@@ -186,7 +186,6 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'amelie.style.context_processors.basis_context',  # Injects the login form and oAuth login
                 'amelie.style.context_processors.theme_context',  # Injects the website theme if one is active
-                'amelie.style.context_processors.top_100_context', # Injects the top 100 banner if active
                 'amelie.api.context_processors.absolute_path_to_site',  # Injects the absolute path to the site for API
                 'amelie.tools.context_processors.environment',  # Injects environment context
             ],
@@ -1005,9 +1004,9 @@ PEERTUBE_BASE_URL = "https://video.ia.utwente.nl"  # No trailing slash!
 # Default: None (will use the normal theme). Options: ["christmas", "valentine"]
 WEBSITE_THEME_OVERRIDE = None
 
-# Enable the banner of the top 100 in the header and footer of the website
-# Default: None (will use the normal theme). Options: ["header", "footer", "activities"]
-WEBSITE_TOP_100_CTA = None
+# Enable the banner of the cta banner under the activities.
+WEBSITE_CTA_ACTIVITIES_URL = "https://top100.ia.utwente.nl/"
+WEBSITE_CTA_ACTIVITIES_IMG = "https://beta.ia.utwente.nl:24634/site_media/uploads/files/2026/12/07/2018-top_100_CTA_wide.jpg"
 
 # Blocked IP addresses for showing themes (Raspberry pis don't like our themes very much)
 BLOCKED_THEME_IP_RANGES = ['130.89.190.121', '130.89.190.122']

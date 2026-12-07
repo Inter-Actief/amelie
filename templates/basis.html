@@ -164,13 +164,6 @@
 
 					{% banners 3 %}
 
-                    {% if top100 == "header" %}
-                    <div id="top100" class="max-col-xs-12 max-col-sm-6 max-col-md-3 max-col-lg-2">
-						<a href="https://top100.ia.utwente.nl/?utm_medium=header&utm_source=ia-website" target="_blank" rel="noopener noreferrer">
-                            <img src="{% cached_static 'img/layout/top_100_CTA.png' %}" data-fallback="{% cached_static 'img/layout/top_100_CTA.png' %}" alt="IA Top 100 CTA"/>
-                        </a>
-                    </div>
-                    {% endif %}
 				</div>
 				<div class="col-xs-12" id="nav-root">
                     <a class="pull-right" href="#"><img class="toggle-menu" src="{% cached_static 'img/layout/hamburger.png' %}" alt="menu" /></a>
@@ -355,14 +348,6 @@
                 <a href="{% url 'about:page' 7 'contact' %}">{% trans 'Contact' %}</a> |
                 <a href="https://www.github.com/Inter-Actief/amelie/issues">{% trans 'Report a problem' %}</a> |
                 <a href="{% url 'about:page' 33 'coordinated-vulnerability-disclosure-policy' %}">{% trans 'CVD Policy' %}</a>
-                {% if top100 == "footer" %}
-                |
-                    <a href="https://top100.ia.utwente.nl/?utm_medium=cta-footer&utm_source=ia-website" target="_blank" rel="noopener noreferrer" >
-                        <img src="{{STATIC_URL}}img/layout/top_100_CTA_wide.jpg"
-                             alt="Top 100 Call To Action Banner"
-                             style="max-width: min(100%, 400px); max-height: 80px; width: auto; height: auto; display: inline-block; vertical-align: middle; border: 1px solid #000000;">
-                    </a>
-                {% endif %}
                 <div id="sponsor">
                     <span>Sponsored by: </span>
                     <img src="{% cached_static 'img/byte_logo.png' %}" alt="Sponsored by Byte" />
