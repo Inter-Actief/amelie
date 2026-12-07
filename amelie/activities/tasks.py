@@ -72,10 +72,12 @@ def send_photo_info_mail(results, activity_id: int, photographer_id: int):
     photographer = Photographer.objects.get(id=photographer_id)
     activity = Activity.objects.get(id=activity_id)
     logger.info(f"Sending an email that photos have been added to members that attended activity {activity_id}")
-    logger.info("Activity internals: %s", activity.__dict__)
+
 
     # Get the email adresses of the members that attended the event
     activity_participants = activity.participants.all()
+
+    # Get the first photo that was successfully uploaded and is public, to use as a preview in the email
     photo_ids = [result.get('attachment_id') for result in results if result['success']]
     preview_photo = activity.photos.filter(pk__in=photo_ids, public=True, mimetype__startswith='image/').first()
 
