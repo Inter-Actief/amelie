@@ -417,12 +417,13 @@ class PortraitUploadVerification(RequireBoardMixin, FormView):
 
 
 class PortraitUploadView(RequirePersonMixin, FormView):
+    template_name = 'profile_portrait_upload.html'
     http_method_names = ["get", "post"]
     form_class = ProfilePictureUploadForm
-
+        
     def get(self, request, *args, **kwargs):
-        form = ProfilePictureUploadForm()
-        return render(request, 'profile_portrait_upload.html', locals())
+        form = ProfilePictureUploadForm()   
+        return render(request, self.template_name, locals() )
 
     def post(self, request, *args, **kwargs):
         form_class = self.get_form_class()
