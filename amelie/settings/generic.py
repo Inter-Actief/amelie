@@ -901,11 +901,6 @@ TEST_RUNNER = 'django.test.runner.DiscoverRunner'
 # See https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
-# Fix for https://github.com/certifi/python-certifi/issues/26
-# Needed as long as openssl < 1.0.2
-import os
-os.environ['REQUESTS_CA_BUNDLE'] = '/etc/ssl/certs/ca-certificates.crt'
-
 # CKEDITOR Config
 CKEDITOR_UPLOAD_SLUGIFY_FILENAME = False
 CKEDITOR_CONFIGS = {

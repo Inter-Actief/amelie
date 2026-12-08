@@ -15,7 +15,7 @@ from amelie.iamailer.message import EmailMultiAlternativesRelated
 
 logger = logging.getLogger(__name__)
 
-RESERVED_CONTEXT_VARS = ['render_preview', 'render_type', 'subject', 'attach_static']
+RESERVED_CONTEXT_VARS = ['render_preview', 'render_type', 'subject', 'attach_static', 'inline_images']
 
 
 def render_mail(template, context=None, html=False, preview=False):
@@ -39,6 +39,7 @@ def render_mail(template, context=None, html=False, preview=False):
     new_context['render_type'] = 'text/html' if html else 'text/plain'
     new_context['subject'] = None
     new_context['attach_static'] = {}
+    new_context['inline_images'] = {}
 
     # Django template base Templates need a Context() as context, but other Templates need a dict.
     # If we don't know the type, assume dict, as that has worked most of the time in the past.
@@ -54,6 +55,7 @@ def render_mail(template, context=None, html=False, preview=False):
     subject = new_context.get('subject', None)
     attach_static = new_context.get('attach_static', {})
     attachments = _process_attach_static(attach_static)
+    attachments.extend(new_context['inline_images'].values())
 
     return content, subject, attachments
 

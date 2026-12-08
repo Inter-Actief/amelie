@@ -1,0 +1,28 @@
+{% extends "iamailer/email_basic.mail" %}
+{% load i18n htmlify only attach humanize absolute_url %}
+{% block subject %}{% trans "Photos uploaded" %}{% endblock %}
+
+{% block content %}
+<h2>{% trans "New photos available!" %}</h2>
+{% htmlify %}{% blocktrans with first_name=recipient.first_name %}Dear {{ first_name }},{% endblocktrans %}
+
+{% blocktrans with first_name=photographer.first_name last_name=photographer.last_name activity_name=activity.activity_label.name %}{{ first_name }} {{ last_name }} has uploaded new photos to the activity {{ activity_name }}.{% endblocktrans %}{% endhtmlify %}
+{% onlyplain %}
+{% blocktrans with url=activity.get_absolute_url %}Click here to view the photos: {{ url }}{% endblocktrans %}
+{% endonlyplain %}
+
+{% onlyhtml %}
+<table role="presentation" border="0" cellpadding="0" cellspacing="0">
+    <tr>
+        {% attach_photo_thumbnail preview_photo as thumbnail_src %}
+        <td align="center" valign="middle"{% if thumbnail_src %} background="{{ thumbnail_src }}" width="300" height="200"
+            style="background-size: contain; background-position: center; background-repeat: no-repeat;"{% endif %}>
+            <a href="{% absolute_link activity.get_photo_url %}"{% if thumbnail_src %} aria-label="{% trans 'View activity photos' %}"{% endif %}
+               style="display: inline-block; padding: 8px 16px; background-color: #1d428a; color: white; border-radius: 4px;
+                       box-shadow: 0 0 12px 3px rgba(0, 0, 0, 0.1); text-decoration: none;">{% if thumbnail_src %}{% trans "See all" %}{% else %}{% trans "View album" %}{% endif %}</a>
+        </td>
+    </tr>
+</table>
+{% endonlyhtml %}
+
+{% endblock %}
