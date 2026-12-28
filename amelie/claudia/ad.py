@@ -3,6 +3,7 @@ from datetime import timezone
 import logging
 
 import ldap
+import ldap.filter
 import ldap.dn
 
 from amelie.claudia.tools import encode_guid
