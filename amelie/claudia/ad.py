@@ -91,7 +91,7 @@ class AD(object):
         """
 
         search_scope = ldap.SCOPE_SUBTREE
-        search_filter = "(objectGUID=%s)" % encode_guid(guid)
+        search_filter = "(objectGUID=%s)" % ldap.filter.escape_filter_chars(encode_guid(guid))
         retrieve_attributes = None
 
         try:
@@ -154,7 +154,7 @@ class AD(object):
         """
 
         search_scope = ldap.SCOPE_SUBTREE
-        search_filter = str("(sAMAccountName=%s)" % username)
+        search_filter = str("(sAMAccountName=%s)" % ldap.filter.escape_filter_chars(username))
         retrieve_attributes = None
         try:
             ldap_result_set = self.ldap.search_s("ou=Gebruikers,%s" % self.baseDN, search_scope, search_filter,
@@ -165,6 +165,8 @@ class AD(object):
 
         if len(ldap_result_set) == 0:
             return None
+        elif len(ldap_result_set) > 1:
+            raise ValueError(f"Multiple accounts ({len(ldap_result_set)}) found for user '{search_filter}'.")
 
         (dn, attrs) = ldap_result_set[0]
         return ADAccount(self, dn, attrs=attrs)
@@ -175,7 +177,7 @@ class AD(object):
         """
 
         search_scope = ldap.SCOPE_SUBTREE
-        search_filter = "(name=%s)" % group
+        search_filter = "(name=%s)" % ldap.filter.escape_filter_chars(group)
         retrieve_attributes = None
         try:
             ldap_result_set = self.ldap.search_s("%s" % self.baseDN, search_scope, search_filter, retrieve_attributes)
