@@ -92,7 +92,7 @@ class AD(object):
         """
 
         search_scope = ldap.SCOPE_SUBTREE
-        search_filter = "(objectGUID=%s)" % ldap.filter.escape_filter_chars(encode_guid(guid))
+        search_filter = "(objectGUID=%s)" % encode_guid(guid)
         retrieve_attributes = None
 
         try:
